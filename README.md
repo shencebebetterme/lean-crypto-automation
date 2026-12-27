@@ -46,6 +46,7 @@ independent kernel written in Rust.
 | Check every public index and report a failing row | `crypto_table` | [Nat, Fin, dependent and list binders](tests/Tables.lean) |
 | Reduce a map equality to a reachable element | `map_step x hx` | [Signed offset conversion](examples/CaseStudies/Codec.lean) |
 | Lift a simulation or equality through a fold | `Sequence.fold_rel`, `Sequence.fold_map_eq` | [Generic statements](CryptoAutomation/Sequence.lean) |
+| Check that a changed source expression breaks the intended proof | `#crypto_reject` | [Isolated failure cases](tests/Negative.lean) |
 | Check dependencies on axioms | `#crypto_audit`, `#crypto_roots` | [Library gate](tests/Audit.lean) |
 
 For example, `word_interval` derives $[-24,9]$ for the following expression.
@@ -68,6 +69,22 @@ multiplication overflow and the sign bit at equal widths.
 For a false finite goal such as `∀ i, i < 10 → i < 7`, the diagnostic is
 `crypto_table failed at row 7`. The failing row is computed only after a
 proof attempt fails. The proof of a true table uses `decide +kernel`.
+
+## Check the failure as well
+
+For a regression test, require a diagnostic at a particular row. This
+example compiles only when the failed check has the expected row and
+diagnostic tag. The rejected theorem is discarded.
+
+```lean
+#crypto_reject table 7 in
+example : ∀ i, i < 10 → i < 7 := by crypto_table
+```
+
+Use `#crypto_reject unsolved` for a residual proof goal, or
+`#crypto_reject reflexivity` for a failed `by rfl`. An unrelated compiler
+error or an unexpected success fails the test. See the [design note](docs/design.md)
+for the diagnostic boundary and the two source translation use cases.
 
 ## Run or depend on the package
 

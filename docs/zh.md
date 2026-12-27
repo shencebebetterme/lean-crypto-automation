@@ -12,6 +12,7 @@
 | 位向量运算什么时候等于数学整数运算 | `word_simp`、`word_exact` | [Barrett 商](../examples/CaseStudies/Transform.lean) |
 | 下标表出错时如何定位第一个失败值 | `crypto_table` | [各类有限下标](../tests/Tables.lean) |
 | 只对有效输入证明逐元素逆变换 | `map_step`、`Sequence.fold_rel` | [带符号偏移](../examples/CaseStudies/Codec.lean) |
+| 改动源码后是否恰好触发了预期的证明失败 | `#crypto_reject` | [错误类型与状态恢复](../tests/Negative.lean) |
 | 私有辅助定理是否间接用了额外公理 | `#crypto_audit`、`#crypto_roots` | [反向测试](../tests/forbidden.sh) |
 
 `word_interval` 会为表达式树的每一步选择一个已证明的引理。例如两段
@@ -26,6 +27,11 @@
 `crypto_table` 用内核计算检查有限表。失败时才单独寻找首个错误值。
 若目标包含尚未确定的参数，先对参数分类。无限输入空间里的代数性质
 仍由符号证明负责。
+
+在源码变更测试里，先编译原始定义及其证明，再把 `#crypto_reject` 放到
+待检查的单条定理前。它能要求特定的未证目标、无法用 `rfl` 消去的差异，
+或有限表的具体失败行。编译超时、未定义的名称、意外成功都会导致测试失败。
+检查后会恢复 Lean 命令状态。一个证明失败本身无法说明命题为假。
 
 完整检查包括 Lean 模块重放和 Nanoda 独立内核复核。公理审计只允许
 `propext`、`Quot.sound` 和 `Classical.choice`。详细适用范围和限制见

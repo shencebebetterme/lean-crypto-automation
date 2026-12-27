@@ -115,6 +115,46 @@ list. This allows inverses that are valid only over a bounded domain.
 of encoded inputs. `fold_map_eq` specializes the equality case where both
 implementations receive the same encoded data.
 
+## Testing generated terms
+
+[Negative.lean](../CryptoAutomation/Negative.lean) runs a single theorem or
+example in a saved Lean command state. It collects both synchronous and
+asynchronous messages, then restores the state even when the command fails.
+This permits reusing the same theorem name in multiple tests.
+
+```lean
+#crypto_reject reflexivity in
+theorem candidate (x y : BitVec 16) : x - y = x + y := by rfl
+
+#crypto_reject unsolved in
+theorem candidate (x : Nat) : x + 0 = 5 := by simp
+
+theorem candidate (x : Nat) : x + 0 = x := rfl
+```
+
+For source translation tests, first compile the unchanged proof. Then
+change a temporary input expression, regenerate its definition and place
+the guard around the relevant unchanged theorem. In the codec a changed
+shift leaves an equality between different words. In the transform a
+changed shuffle selector can move the first failing lane.
+
+| Mode | Required diagnostic |
+|---|---|
+| `unsolved` | Lean's `Tactic.unsolvedGoals` message kind |
+| `reflexivity` | The pinned Lean version's message for a definitional mismatch from `by rfl` |
+| `table n` | The `CryptoAutomation.tableFailure` tag and the exact value `n` |
+
+Another error fails the check. The one allowed companion is the unused
+simp-argument lint, since a changed input may remove the subterm a lemma
+used to simplify. That lint alone cannot satisfy a guard. The
+[tests](../tests/Negative.lean) exercise success, failure at the wrong row,
+a matching string with the wrong tag and resource-limit diagnostics.
+
+A passing guard only establishes that the selected proof failed as
+expected. It makes no claim that a proposition is false. The command
+is for trusted regression fixtures. Restoring Lean's command state cannot
+undo external effects such as file writes performed by arbitrary tactics.
+
 ## Auditing
 
 [Audit.lean](../CryptoAutomation/Audit.lean) looks up imported modules by

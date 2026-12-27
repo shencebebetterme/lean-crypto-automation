@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 lake build
-for test in Words Bounds Unsigned Tables Audit; do
+for test in Words Bounds Unsigned Tables Negative Audit; do
     lake env lean -DwarningAsError=true "tests/$test.lean"
 done
 tests/forbidden.sh
