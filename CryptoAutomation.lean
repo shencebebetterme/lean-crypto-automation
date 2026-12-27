@@ -1,2 +1,4 @@
 import CryptoAutomation.Packing
 import CryptoAutomation.Sequence
+import CryptoAutomation.Table
+import CryptoAutomation.Audit
