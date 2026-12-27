@@ -4,8 +4,8 @@
 [中文导读](docs/zh.md) · [Design and limits](docs/design.md) · [Executable examples](examples/CaseStudies)
 
 A small Lean 4 library for the obligations that recur in word-level
-cryptographic implementations. It infers signed bounds, removes balanced
-remainders when the bounds justify it, checks finite layout tables and
+cryptographic implementations. It infers signed and unsigned bounds,
+proves when word operations are exact, checks finite layout tables and
 lifts local equalities through a sequence. The library needs only the
 pinned Lean 4.35.0 toolchain.
 
@@ -18,6 +18,10 @@ example (x y : BitVec 16) :
 
 example (x : BitVec 32) :
     ((x.sshiftRight 16).setWidth 16).toInt = x.toInt / 65536 := by
+  word_exact
+
+example (x y : BitVec 16) :
+    (x.setWidth 32 * y.setWidth 32).toNat = x.toNat * y.toNat := by
   word_exact
 
 example : ∀ i, i < 256 → 32 * (i / 32) + 16 + i % 16 < 256 := by
@@ -36,7 +40,8 @@ independent kernel written in Rust.
 | Recover a field after shift, OR, cast and mask | `word_pack` | [13-bit coefficient](examples/CaseStudies/Codec.lean) |
 | Learn the interval of an integer expression | `word_interval (a * b) as h` | [Signed and unsigned inputs](tests/Bounds.lean) |
 | Prove a nonlinear range goal | `word_bounds` | [Eight deferred products](examples/CaseStudies/Transform.lean) |
-| Normalize a signed expression and expose possible wrap | `word_simp` | [Overflow controls](tests/Bounds.lean) |
+| Normalize a signed or unsigned expression and expose possible wrap | `word_simp` | [Overflow controls](tests/Bounds.lean) |
+| Check whether unsigned subtraction can underflow | `word_exact` | [Field subtraction and mask construction](examples/CaseStudies/Codec.lean) |
 | Close a word equality with checked side conditions | `word_exact` | [Barrett quotient](examples/CaseStudies/Transform.lean) |
 | Check every public index and report a failing row | `crypto_table` | [Nat, Fin, dependent and list binders](tests/Tables.lean) |
 | Reduce a map equality to a reachable element | `map_step x hx` | [Signed offset conversion](examples/CaseStudies/Codec.lean) |
@@ -54,6 +59,11 @@ example (x y : Int) (hx : -3 ≤ x ∧ x ≤ 8) (hy : Interval y (-6) 1) :
   word_interval ((x * y + 1) / 2) as h
   exact h
 ```
+
+For unsigned subtraction, a missing order hypothesis matters. On an
+8-bit word, subtracting 1 from 0 gives 255. The tactic preserves that
+case. These [negative controls](tests/Unsigned.lean) also check narrowing,
+multiplication overflow and the sign bit at equal widths.
 
 For a false finite goal such as `∀ i, i < 10 → i < 7`, the diagnostic is
 `crypto_table failed at row 7`. The failing row is computed only after a
@@ -96,8 +106,8 @@ clean checkout. The exporter refuses to overwrite edited library files.
 ## Where the rules came from
 
 * [RustCrypto ML-DSA Codec](https://github.com/shencebebetterme/rustcrypto-ml-dsa-codec-lean)
-  uses the packing theorem for both directions of a u128 codec and
-  `map_step` for signed fields and dense hints.
+  motivated the packing theorem for both directions of a u128 codec,
+  unsigned subtraction and `map_step` for signed fields and dense hints.
 * [RustCrypto ML-KEM NTT](https://github.com/shencebebetterme/rustcrypto-ml-kem-ntt-lean)
   uses the signed rules for widened multiplication and reduction, table
   certificates for SIMD routing, and a fold lemma for source refinement.

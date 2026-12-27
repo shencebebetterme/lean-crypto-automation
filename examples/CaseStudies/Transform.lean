@@ -46,4 +46,16 @@ theorem deferred_sum (a b : BitVec 16) (ha : a.toInt.natAbs < 3329)
 theorem route : ∀ i, i < 256 → 32 * (i / 32) + 16 + i % 16 < 256 := by
   crypto_table
 
+/-- Widen the canonical unsigned operand used in a signed multiply. -/
+theorem widen (x : Fin 3329) :
+    ((BitVec.ofNat 16 x.val).setWidth 32).toInt = x.val := by word_exact
+
+theorem extensions_agree (x : Fin 3329) :
+    (BitVec.ofNat 16 x.val).setWidth 32 = (BitVec.ofNat 16 x.val).signExtend 32 := by
+  apply BitVec.eq_of_toInt_eq
+  word_exact
+
+theorem wide_unsigned (x y : BitVec 16) :
+    (x.setWidth 32 * y.setWidth 32).toNat = x.toNat * y.toNat := by word_exact
+
 end CaseStudies.Transform

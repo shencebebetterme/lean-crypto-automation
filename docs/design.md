@@ -29,6 +29,40 @@ remainder vanishes only when `Int.bmod_eq_of_le` applies. This requires
 proving the lower and upper limits of the signed destination. `word_exact`
 additionally requires the resulting equality to close.
 
+## Unsigned arithmetic
+
+Natural-number terms enter the same interval domain through a cast to
+`Int`. For a natural `x`, the tactic recognizes `x < n`, `x ≤ n`,
+`l ≤ x ∧ x < n` and `l ≤ x ∧ x ≤ n`. It also handles natural products
+and quotients inside a cast. The natural subtraction rule clips both
+endpoints at zero. The typed bound on the goal stays separate from the
+signed or unsigned representation of any source word.
+
+A width-$w$ subtraction in the actual word has a different rule. When
+$y > x$ the unsigned output represents $2^w-(y-x)$. Otherwise it is
+$x-y$. The simplifier keeps the conditional whenever neither order
+can be proved. Addition, multiplication, left shift and narrowing
+preserve the remainder unless a bound justifies discarding it.
+
+```lean
+import CryptoAutomation
+
+example (x y : BitVec 8) (h : x.toNat < y.toNat) :
+    (x-y).toNat = 256 - (y.toNat - x.toNat) := by
+  word_exact
+
+example (x y : Nat) (hx : 7 ≤ x ∧ x < 11) (hy : 5 ≤ y ∧ y ≤ 9) :
+    (x-y) * x ≤ 50 := by
+  word_bounds
+```
+
+When a word is **strictly** widened using `setWidth`, the new sign bit
+is clear. Reading it with `toInt` yields its old `toNat`. At equal width
+the sign bit could already be set. A [regression test](../tests/Unsigned.lean)
+requires the generalization to fail. These lemmas concern Lean bit-vector
+semantics. Language-specific shift and overflow conditions still need to
+be checked at the client boundary.
+
 ### A useful limit
 
 Interval arithmetic forgets correlations. Subtracting an 8-bit signed
@@ -51,6 +85,9 @@ for insertion by shift and bitwise OR.
 * The insertion ends within the word, $i+d\leq w$.
 
 Reading the digit back requires the cast width to be at least $d$.
+When the mask itself is constructed as `(1 << d) - 1` at width $t$,
+`computed_mask` and `digit_computed` require the stricter $d < t$.
+This rules out an out-of-range shift in the modeled code.
 `word_pack` tries a focused rule and discharges its obligations with local
 facts or Presburger arithmetic. It can be used after unfolding a thin
 wrapper around one of the supported word expressions.
@@ -87,7 +124,6 @@ Each requested module prefix must contain at least one imported theorem.
 Use a separate audit file that imports the root of the package.
 
 ```lean
-import CryptoAutomation
 #crypto_audit CryptoAutomation
 #crypto_roots [CryptoAutomation.Interval.mul, CryptoAutomation.Packing.read_insert]
 ```

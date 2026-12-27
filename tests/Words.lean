@@ -16,6 +16,14 @@ example {i d x w : Nat} {a : BitVec w}
     (a ||| (BitVec.ofNat w x <<< i)).toNat = a.toNat + 2^i*x ∧
     (a ||| (BitVec.ofNat w x <<< i)).toNat < 2^(i+d) := by word_pack
 
+-- Constructing the mask proves a strict bound on the shift count.
+example {d t : Nat} (hd : d < t) (a : BitVec 128) (j : Nat) :
+    ((a >>> (d * j)).setWidth t &&& ((BitVec.ofNat t 1 <<< d) - BitVec.ofNat t 1)).toNat =
+      a.toNat / (2 ^ d) ^ j % (2 ^ d) := by word_pack
+
+example {w d : Nat} (hd : d < w) :
+    (BitVec.ofNat w 1 <<< d) - BitVec.ofNat w 1 = BitVec.ofNat w (2^d - 1) := by word_pack
+
 -- The mask does not recover a bit already discarded by a narrow cast.
 example : True := by
   fail_if_success
