@@ -7,6 +7,7 @@ for test in Words Bounds Tables Audit; do
 done
 tests/forbidden.sh
 tests/vendor.sh
+python3 tests/docs.py
 lake env leanchecker CryptoAutomation
 (
     cd examples
