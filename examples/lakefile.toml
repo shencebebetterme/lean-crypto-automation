@@ -1,0 +1,13 @@
+name = "crypto-examples"
+defaultTargets = ["CaseStudies"]
+
+[leanOptions]
+autoImplicit = false
+warningAsError = true
+
+[[require]]
+name = "lean-crypto-automation"
+path = ".."
+
+[[lean_lib]]
+name = "CaseStudies"

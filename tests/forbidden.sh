@@ -24,7 +24,8 @@ LEAN
       echo "unexpected acceptance of $1" >&2
       exit 1
     fi
-    grep -F "$2" check.log || { cat check.log >&2; exit 1; }
+    grep -qF "$2" check.log || { cat check.log >&2; exit 1; }
+    echo "Rejected $1 as expected."
   }
   reject_fixture '#crypto_audit Foreign' 'declares axiom foreignProof'
   reject_fixture '#crypto_audit Client' 'depends on foreignProof'
