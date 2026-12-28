@@ -52,7 +52,7 @@ def main():
     if project == ROOT or not any((project / f"lakefile.{ext}").is_file() for ext in ("lean", "toml")):
         raise SystemExit("destination must be another Lake package")
     dest = project / "vendor" / NAME
-    if any(p.is_symlink() for p in (dest.parent, dest, dest / "CryptoAutomation")):
+    if any(p.is_symlink() for p in (dest.parent, dest, dest / "CryptoAutomation", dest / "scripts")):
         raise SystemExit("refusing a symlinked destination")
     previous = {}
     if dest.exists():

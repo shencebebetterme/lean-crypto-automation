@@ -11,3 +11,7 @@ path = ".."
 
 [[lean_lib]]
 name = "CaseStudies"
+
+[[lean_exe]]
+name = "fanout"
+root = "Bench"

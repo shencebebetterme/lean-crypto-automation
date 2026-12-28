@@ -7,3 +7,4 @@ import CaseStudies
 #print axioms CaseStudies.Transform.deferred_sum
 #print axioms CaseStudies.Transform.route
 #print axioms CaseStudies.Registers.butterfly
+#print axioms CaseStudies.Fanout.tree_size

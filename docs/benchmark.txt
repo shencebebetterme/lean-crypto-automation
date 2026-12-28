@@ -1,0 +1,21 @@
+Checked 120 output vectors against a separate array loop.
+depth repetitions expanded_additions stored_lanes run_ns replay_ns
+1 128 16 16 1834 4178
+3 128 112 48 11703 10891
+6 128 1008 96 86899 19594
+9 32 8176 144 687269 28674
+12 32 65520 192 5415229 37318
+Checked 120 output vectors against a separate array loop.
+depth repetitions expanded_additions stored_lanes run_ns replay_ns
+1 128 16 16 2070 4737
+3 128 112 48 6877 6850
+6 128 1008 96 56284 17350
+9 32 8176 144 409075 16699
+12 32 65520 192 3612101 22009
+Checked 120 output vectors against a separate array loop.
+depth repetitions expanded_additions stored_lanes run_ns replay_ns
+1 128 16 16 1147 2672
+3 128 112 48 5817 6405
+6 128 1008 96 49570 11496
+9 32 8176 144 404414 16641
+12 32 65520 192 3791956 23915

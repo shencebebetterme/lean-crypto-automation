@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 lake build
-for test in Words Bounds Unsigned Tables Symbolic Negative Audit; do
+for test in Words Bounds Unsigned Tables Symbolic Access Negative Audit; do
     lake env lean -DwarningAsError=true "tests/$test.lean"
 done
 tests/forbidden.sh
@@ -12,10 +12,14 @@ python3 tests/replay_test.py
 lake env leanchecker CryptoAutomation
 (
     cd examples
-    lake build
+    lake build CaseStudies fanout
+    .lake/build/bin/fanout --check
     lake env lean -DwarningAsError=true Audit.lean
     lake env leanchecker CaseStudies
     python3 ../scripts/replay.py CaseStudies ../tests/nanoda.json \
+        CaseStudies.Fanout.all_widths CaseStudies.Fanout.in_bounds CaseStudies.Fanout.tree_size \
+        CryptoAutomation.Symbolic.Formula.output \
+        CryptoAutomation.Symbolic.Layout.scratch_irrelevant CryptoAutomation.Symbolic.Layout.origin \
         CaseStudies.Registers.butterfly CryptoAutomation.Symbolic.output_eq CryptoAutomation.Symbolic.Replay.read_execute \
         CaseStudies.Codec.capacity CaseStudies.Codec.recover CaseStudies.Codec.offset_inverse \
         CaseStudies.Codec.field_sub CaseStudies.Codec.mask \

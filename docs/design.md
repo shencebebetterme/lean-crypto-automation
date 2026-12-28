@@ -180,6 +180,7 @@ specification matches an external implementation or whether a proposition
 is useful. [The test script](../scripts/check.sh) also invokes Lean's
 replay checker and exports a focused proof closure to an independent kernel.
 Running counters and smoke tests are separate evidence from these proofs.
+
 ## Symbolic execution and cut points
 
 [Symbolic](../CryptoAutomation/Symbolic.lean) runs the same list of lane
@@ -212,6 +213,32 @@ when appropriate and relating a machine instruction to a lane write.
 Expansion matching is structural. It does not search for associativity,
 distributivity or an alternative expression for an instruction. Deep
 unmatched trees can be costly, especially for commutative operations.
+
+Short programs can use [`Formula.output`](../CryptoAutomation/Replay.lean)
+without choosing any intermediate names. Leaves are initial slot/lane
+pairs or literals. Matching the full result to an expected expression
+proves that equality for arbitrary input files. The client still has to
+supply the commutativity proof for any enabled operand swaps.
+
+## Reading only initialized lanes
+
+[Access](../CryptoAutomation/Access.lean) adds an optional physical layout
+to the functional register file. A layout fixes a slot count, a common lane
+width, input slots and a predicate on immediate values. The scan maintains
+the reversed list of earlier writes. On each write it checks the destination
+and every operand against the old file, then adds the new destination.
+`Layout.scan_at` exposes the condition at any prefix. `Layout.origin` gives
+the lane bound, slot bound and either an initial input or an earlier write.
+
+`Layout.Agree.write` relates two executions that agree only on initialized
+lanes. Induction gives `Layout.scratch_irrelevant` for every written
+destination and arbitrary initial scratch data. [The tests](../tests/Access.lean)
+include an invalid source whose result is overwritten. Equality of final
+outputs alone could miss it. The check assumes whole-register writes.
+Clients model partial updates by reading old lanes explicitly or dividing
+registers into smaller slots. Aliased addresses, alignment and the mapping
+from machine code to these slots are external obligations.
+
 ## Reusing a computed row
 
 The meaning of `run` is a left fold of functional updates. Repeated
@@ -222,6 +249,8 @@ function for any other index. `Replay.read_execute` proves equality with
 Bind the returned `State` once before reading several lanes. This lets
 compiled Lean reuse the row across the whole scan. Cache width controls
 cost only. It cannot justify a physical access outside a register.
+See the [16-lane workload and raw results](benchmark.md).
+
 ## Check the actual export
 
 The pinned exporter can print a panic for an unknown root and still
