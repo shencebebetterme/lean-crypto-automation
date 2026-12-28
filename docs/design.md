@@ -212,3 +212,13 @@ when appropriate and relating a machine instruction to a lane write.
 Expansion matching is structural. It does not search for associativity,
 distributivity or an alternative expression for an instruction. Deep
 unmatched trees can be costly, especially for commutative operations.
+## Reusing a computed row
+
+The meaning of `run` is a left fold of functional updates. Repeated
+reads of a destination can recompute its source tree. [Replay](../CryptoAutomation/Replay.lean)
+stores the first `width` lanes at each write and keeps the original
+function for any other index. `Replay.read_execute` proves equality with
+`run` at every slot and lane, for every program and width, including zero.
+Bind the returned `State` once before reading several lanes. This lets
+compiled Lean reuse the row across the whole scan. Cache width controls
+cost only. It cannot justify a physical access outside a register.

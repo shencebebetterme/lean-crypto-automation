@@ -15,7 +15,7 @@ lake env leanchecker CryptoAutomation
     lake env lean -DwarningAsError=true Audit.lean
     lake env leanchecker CaseStudies
     lake env leanexport CaseStudies -- \
-        CaseStudies.Registers.butterfly CryptoAutomation.Symbolic.output_eq \
+        CaseStudies.Registers.butterfly CryptoAutomation.Symbolic.output_eq CryptoAutomation.Symbolic.Replay.read_execute \
         CaseStudies.Codec.capacity CaseStudies.Codec.recover CaseStudies.Codec.offset_inverse \
         CaseStudies.Codec.field_sub CaseStudies.Codec.mask \
         CaseStudies.Transform.widen CaseStudies.Transform.wide_unsigned CaseStudies.Transform.extensions_agree \

@@ -1,3 +1,4 @@
+import CryptoAutomation.Replay
 import CryptoAutomation.Symbolic
 import CryptoAutomation.Negative
 import CryptoAutomation.Table
@@ -37,3 +38,10 @@ example : ∀ i, i < 4 →
 #crypto_reject table 3 in
 example : ∀ i, i < 4 → (run rules.algebra file [write] 1 i).name? =
     some (if i < 3 then 7-i else 7) := by crypto_table
+-- Reads below and beyond the cached prefix have identical semantics.
+example : ∀ n, n < 6 → ∀ i : Fin 4,
+    ((Replay.execute n rules.algebra file [write]).read 1 i.val).name? = some (7-i.val) := by
+  crypto_table
+
+example (width : Nat) : (Replay.execute width rules.algebra file [write]).read =
+    run rules.algebra file [write] := Replay.read_execute _ _ _ _
