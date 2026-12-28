@@ -29,7 +29,7 @@ example : ∀ i, i < 256 → 32 * (i / 32) + 16 + i % 16 < 256 := by
 ```
 
 The tactics build ordinary proof terms. CI checks their transitive axioms,
-replays the modules with `leanchecker` and exports the two worked examples
+replays the modules with `leanchecker` and exports the three worked examples
 and core lemmas to [Nanoda](https://github.com/ammkrn/nanoda_lib), an
 independent kernel written in Rust.
 
@@ -46,6 +46,7 @@ independent kernel written in Rust.
 | Check every public index and report a failing row | `crypto_table` | [Nat, Fin, dependent and list binders](tests/Tables.lean) |
 | Reduce a map equality to a reachable element | `map_step x hx` | [Signed offset conversion](examples/CaseStudies/Codec.lean) |
 | Lift a simulation or equality through a fold | `Sequence.fold_rel`, `Sequence.fold_map_eq` | [Generic statements](CryptoAutomation/Sequence.lean) |
+| Certify lane writes with symbolic intermediates | `Symbolic.output_eq` | [In-place shuffle](examples/CaseStudies/Registers.lean) |
 | Check that a changed source expression breaks the intended proof | `#crypto_reject` | [Isolated failure cases](tests/Negative.lean) |
 | Check dependencies on axioms | `#crypto_audit`, `#crypto_roots` | [Library gate](tests/Audit.lean) |
 

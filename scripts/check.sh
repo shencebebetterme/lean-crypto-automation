@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 lake build
-for test in Words Bounds Unsigned Tables Negative Audit; do
+for test in Words Bounds Unsigned Tables Symbolic Negative Audit; do
     lake env lean -DwarningAsError=true "tests/$test.lean"
 done
 tests/forbidden.sh
@@ -15,6 +15,7 @@ lake env leanchecker CryptoAutomation
     lake env lean -DwarningAsError=true Audit.lean
     lake env leanchecker CaseStudies
     lake env leanexport CaseStudies -- \
+        CaseStudies.Registers.butterfly CryptoAutomation.Symbolic.output_eq \
         CaseStudies.Codec.capacity CaseStudies.Codec.recover CaseStudies.Codec.offset_inverse \
         CaseStudies.Codec.field_sub CaseStudies.Codec.mask \
         CaseStudies.Transform.widen CaseStudies.Transform.wide_unsigned CaseStudies.Transform.extensions_agree \

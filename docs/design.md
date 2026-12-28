@@ -180,3 +180,35 @@ specification matches an external implementation or whether a proposition
 is useful. [The test script](../scripts/check.sh) also invokes Lean's
 replay checker and exports a focused proof closure to an independent kernel.
 Running counters and smoke tests are separate evidence from these proofs.
+## Symbolic execution and cut points
+
+[Symbolic](../CryptoAutomation/Symbolic.lean) runs the same list of lane
+writes over two algebras. The concrete algebra computes words. The
+symbolic algebra builds expressions and tries to replace each result by
+a short name. Every write reads all source lanes in the old file. This
+matters when an instruction overwrites one of its own inputs.
+
+A client supplies three things in `Rules`.
+
+* `swap` marks commutative operations. `Valid.comm` requires a proof for
+  each marked operation, so a subtraction cannot be swapped by accident.
+* `expand` gives one expression per name. `Valid.meaning` relates one
+  expansion to the client's independent interpretation of the name.
+* `guess` proposes a name for a new expression. A bad guess needs no
+  proof. `contract` retains the entire expression unless it matches the
+  expansion, up to the permitted swaps.
+
+`Term.matchesWith_sound` proves the local comparison, `Rules.contract_sound`
+justifies each replacement, and `Hom.run_eq` lifts the result through all
+writes. The final `output_eq` consumes a certificate naming the last value
+at a requested slot and lane. The [register example](../examples/CaseStudies/Registers.lean)
+checks four public indices once and instantiates the certificate for
+arbitrary 16-bit inputs. [Tests](../tests/Symbolic.lean) deliberately use
+a guess that always returns the same name.
+
+The register file uses natural-number indices. Clients are responsible
+for bounding physical addresses, assigning non-overlapping storage slots
+when appropriate and relating a machine instruction to a lane write.
+Expansion matching is structural. It does not search for associativity,
+distributivity or an alternative expression for an instruction. Deep
+unmatched trees can be costly, especially for commutative operations.

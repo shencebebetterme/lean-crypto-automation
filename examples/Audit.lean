@@ -6,3 +6,4 @@ import CaseStudies
 #print axioms CaseStudies.Transform.reduce_exact
 #print axioms CaseStudies.Transform.deferred_sum
 #print axioms CaseStudies.Transform.route
+#print axioms CaseStudies.Registers.butterfly
