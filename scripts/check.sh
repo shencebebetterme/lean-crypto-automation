@@ -8,13 +8,14 @@ done
 tests/forbidden.sh
 tests/vendor.sh
 python3 tests/docs.py
+python3 tests/replay_test.py
 lake env leanchecker CryptoAutomation
 (
     cd examples
     lake build
     lake env lean -DwarningAsError=true Audit.lean
     lake env leanchecker CaseStudies
-    lake env leanexport CaseStudies -- \
+    python3 ../scripts/replay.py CaseStudies ../tests/nanoda.json \
         CaseStudies.Registers.butterfly CryptoAutomation.Symbolic.output_eq CryptoAutomation.Symbolic.Replay.read_execute \
         CaseStudies.Codec.capacity CaseStudies.Codec.recover CaseStudies.Codec.offset_inverse \
         CaseStudies.Codec.field_sub CaseStudies.Codec.mask \
@@ -28,6 +29,5 @@ lake env leanchecker CryptoAutomation
         CryptoAutomation.Interval.natAdd CryptoAutomation.Interval.natSub CryptoAutomation.Interval.natMul \
         CryptoAutomation.Interval.natDiv CryptoAutomation.Interval.natMod \
         CryptoAutomation.Bounds.unsigned_sub CryptoAutomation.Bounds.unsigned_widen \
-        CryptoAutomation.Bounds.signed_narrow |
-        lake env nanoda_bin ../tests/nanoda.json
+        CryptoAutomation.Bounds.signed_narrow
 )

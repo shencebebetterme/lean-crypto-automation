@@ -222,3 +222,16 @@ function for any other index. `Replay.read_execute` proves equality with
 Bind the returned `State` once before reading several lanes. This lets
 compiled Lean reuse the row across the whole scan. Cache width controls
 cost only. It cannot justify a physical access outside a register.
+## Check the actual export
+
+The pinned exporter can print a panic for an unknown root and still
+return success with a valid, incomplete stream. [The replay gate](../scripts/replay.py)
+rejects exporter diagnostics and reads the versioned name table in the
+temporary export. It requires a theorem declaration for every distinct
+root before passing the same file to Nanoda. A definition, a dependency
+mention or a quoted identifier containing a dot cannot stand in for a
+requested theorem. The gate supports ordinary dot-separated names.
+
+[The regression tests](../tests/replay_test.py) include a real request
+with one valid and one missing declaration. They also simulate a panic
+with exit status zero and a syntactically valid partial export.

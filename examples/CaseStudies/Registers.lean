@@ -1,4 +1,4 @@
-import CryptoAutomation.Symbolic
+import CryptoAutomation.Replay
 import CryptoAutomation.Table
 
 /-!
