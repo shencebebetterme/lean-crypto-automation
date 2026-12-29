@@ -23,6 +23,68 @@ python3 tests/shuffle.py --compiler
 
 最后一条可选测试使用 x86-64 Linux 上 Lean 4.35.0 自带的 Clang 和宿主 C 编译器，重建两份 IR、执行编译产物，逐一对照 8,192 个输出字节。证明范围是解码后的掩码，信任受限文本提取与模块其余元数据，仅支持示例中的函数形式。编译器与机器码未作形式验证。
 
+## 往返还原也会漏掉行序错误
+
+[RGBA 样例](../examples/pixels/pixels.c)把四个 4×4 单通道平面打包成四行交错像素。
+每个方向都有八条双输入 LLVM 重排指令和四次写回。若打包和解包**同时交换中间两行**，
+原图能完整还原，其他遵循约定的读取器却会读错像素。
+
+| Clang 实测 | 打包错字节数 | 独立参考行解包错字节数 | 往返错字节数 |
+| --- | ---: | ---: | ---: |
+| [自顶向下](../examples/pixels/top.json) | 0 | 0 | 0 |
+| [自底向上](../examples/pixels/bottom.json) | 0 | 0 | 0 |
+| [约定自顶向下，却交换中间两行](../examples/pixels/swapped.json) | 32 | 32 | 0 |
+
+下标从 0 开始。故障版本在寄存器 1 的通道 0 读出像素 (2, 0) 的红色分量，应读像素 (1, 0)。
+[Lean 解释器](../CryptoAutomation/Pixels.lean)按行、列和颜色分量追踪来源，
+`run_map` 定理将坐标检查推广到任意像素值，包括重复值。`Correct.routes` 给出两个方向
+每个位置的读取关系，`Correct.inverse` 证明任意四个 16 元素寄存器在两种往返顺序下均可还原。
+三份记录（包括故障记录）均由 `PixelReplay.measured` 证明 CPU 实测输出与解释执行结果一致。
+
+```sh
+lake build
+out=$(mktemp -d)
+for name in top bottom swapped; do
+    expected=0
+    if [ "$name" = swapped ]; then expected=1; fi
+    for mode in --write --verify; do
+        rc=0
+        python3 -S scripts/pixels.py "examples/pixels/$name.json" "$mode" "$out/$name.lean" || rc=$?
+        test "$rc" = "$expected" || exit 1
+    done
+done
+```
+
+[离线检查器](../scripts/pixels.py)输出 JSON。退出 0 表示布局通过，1 表示内核已证明存在偏差，
+同时核验错误计数和该项比较中首次出错的位置。对交换行的记录，`PixelReplay.stillRestores`
+还证明**任何图像**经过这组打包与解包都能还原。退出 2 表示格式不支持、证书不匹配、文件或工具错误。
+签发只创建新文件。复验时重新生成含输入 SHA-256 的源码，逐字节比较后只将重新生成的源码交给
+`lean --trust=0`。
+
+每份 `rgba-tile-v1` JSON 包含行序约定 `bottom_up`、LLVM 文本行 `llvm` 和四块数据。
+每块有四个小写十六进制字符串，各表示 16 字节。`input` 是四个平面，`packed` 是打包输出，
+`decoded` 是单独按标量索引生成参考行后解包的输出，`restored` 是直接解包 `packed` 的输出。
+这条有界 L5 路径限 64 KiB 以内的指定模块格式，每个函数至多 16 条重排指令，每个输出指针
+恰好对齐写入一次。假设目的地址合法且互不重叠，信任格式解码和运行时采集。
+证明范围是提取后的程序，未验证编译器、调用约定和机器码。
+
+可在 x86-64 Linux 上用 Lean 4.35.0 自带的 Clang 23.1.0、支持 C11 的宿主 `cc`
+（实测 GCC 11.5.0）和 Python 3.10 以上的标准库重新采集。
+
+```sh
+out=$(mktemp -d)
+python3 -S scripts/capture_pixels.py "$out/fresh"
+for name in top bottom swapped; do
+    cmp "examples/pixels/$name.json" "$out/fresh/$name.json" || exit 1
+done
+```
+
+[采集脚本](../scripts/capture_pixels.py)将同一份 IR 编译为目标文件，与[独立调用方](../examples/pixels/driver.c)
+链接。每版按标量索引对照 259 个图块，三版共核对 149,184 个输出字节。
+注入的交换故障使打包和独立解包各错 8,224 字节。其中两组输入的中间两行相同，所有实测字节均相符。
+[离线测试](../tests/pixels.py)还逐一检查了正序程序所有 7,936 种单个掩码项改写的 Python 诊断，
+并用 `leanchecker` 和 Nanoda 重放三份新生成的证书。
+
 ## 通道索引越界
 
 寄存器有 16 个通道，下标从 0 开始。交换前后两半可以用 `i ^^^ 8`。误写成 `i + 8` 后，前 8 个下标的结果仍然正确，下标 8 却会指向 16。[首页示例](../README.md)同时验证原命题和改动后的失败位置。CI 会实际编译这段 Lean 代码。
@@ -79,4 +141,4 @@ python3 tests/shuffle.py --compiler
 
 ## 如何确认独立复核没有漏掉目标
 
-锁定版本的导出器遇到缺失定理时，可能输出一份有效但不完整的文件并返回成功。[复核脚本](../scripts/replay.py)检查导出进程状态、诊断信息和导出内容中的定理记录，确认全部 42 个指定定理存在后才把同一份文件交给 Nanoda。[回归测试](../tests/replay_test.py)覆盖缺失目标、同名定义、部分导出和返回码为零的异常。
+锁定版本的导出器遇到缺失定理时，可能输出一份有效但不完整的文件并返回成功。[复核脚本](../scripts/replay.py)检查导出进程状态、诊断信息和导出内容中的定理记录，分别确认原有的 42 个和像素程序的 11 个指定定理存在后，才把两份导出文件交给 Nanoda。[回归测试](../tests/replay_test.py)覆盖缺失目标、同名定义、部分导出和返回码为零的异常。

@@ -36,3 +36,11 @@ lake env leanchecker CryptoAutomation
         CryptoAutomation.Bounds.unsigned_sub CryptoAutomation.Bounds.unsigned_widen \
         CryptoAutomation.Bounds.signed_narrow
 )
+lake env lean --trust=0 -DwarningAsError=true tests/Pixels.lean
+python3 -S tests/pixels.py
+python3 scripts/replay.py CryptoAutomation.Pixels tests/nanoda.json \
+    CryptoAutomation.Pixels.run_map CryptoAutomation.Pixels.planes_at CryptoAutomation.Pixels.rows_at \
+    CryptoAutomation.Pixels.pipeline_sound CryptoAutomation.Pixels.sound CryptoAutomation.Pixels.Correct.packed_at \
+    CryptoAutomation.Pixels.complete CryptoAutomation.Pixels.rejection \
+    CryptoAutomation.Pixels.Correct.inverse CryptoAutomation.Pixels.Correct.routes \
+    CryptoAutomation.Pixels.Correct.zero_errors

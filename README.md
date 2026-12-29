@@ -40,6 +40,84 @@ C compiler. It regenerates both IR files, compiles them and compares all
 mask. The restricted text reader trusts the IR scaffold and accepts only
 the example function shape. It does not verify compilation or machine code.
 
+## A round trip can hide a row swap
+
+The [RGBA example](examples/pixels/pixels.c) packs four 4×4 byte planes into
+four rows of interleaved pixels. Each direction uses eight two-input LLVM
+shuffles and four stores. What happens if the encoder and decoder **both**
+swap the middle two rows? The original image comes back intact, but a
+different reader sees the wrong pixels.
+
+| Clang capture | Wrong bytes after packing | After decoding reference rows | After a round trip |
+| --- | ---: | ---: | ---: |
+| [Top down](examples/pixels/top.json) | 0 | 0 | 0 |
+| [Bottom up](examples/pixels/bottom.json) | 0 | 0 | 0 |
+| [Swapped rows, top down required](examples/pixels/swapped.json) | 32 | 32 | 0 |
+
+Indices start at zero. At register 1, lane 0, the failing build reads the
+red component of pixel (2, 0) where (1, 0) belongs. The [Lean interpreter](CryptoAutomation/Pixels.lean)
+tracks each (row, column, channel) through the whole register file. Its
+`run_map` theorem lifts that check to arbitrary pixel values, even when
+many values coincide. `Correct.routes` gives each read in both directions.
+`Correct.inverse` proves both inverse laws for every four-register input
+of width 16. In all three captures, including the fault,
+`PixelReplay.measured` proves that the recorded CPU outputs agree with
+the interpreted programs.
+
+```sh
+lake build
+out=$(mktemp -d)
+for name in top bottom swapped; do
+    expected=0
+    if [ "$name" = swapped ]; then expected=1; fi
+    for mode in --write --verify; do
+        rc=0
+        python3 -S scripts/pixels.py "examples/pixels/$name.json" "$mode" "$out/$name.lean" || rc=$?
+        test "$rc" = "$expected" || exit 1
+    done
+done
+```
+
+The [offline CLI](scripts/pixels.py) emits JSON. Exit 0 certifies the
+layout. Exit 1 certifies a discrepancy, including its first offset within
+the failed comparison and the error counts. For the swapped recording,
+`PixelReplay.stillRestores` also proves that **every** image survives the
+round trip. Exit 2 covers malformed or unsupported input, certificate
+mismatch and tool or file errors. Proof files are created exclusively.
+Verification checks every byte against regenerated source with the input
+SHA-256, then sends only regenerated source to Lean with `--trust=0`.
+
+Each `rgba-tile-v1` JSON file contains the row convention (`bottom_up`),
+LLVM lines (`llvm`) and four blocks of four lowercase hex strings, each
+encoding 16 bytes. `input` holds the planes, `packed` the encoder output,
+`decoded` the decoder output on independently interleaved rows and
+`restored` the decoder output on `packed`. The bounded L5 check accepts
+up to 64 KiB and the pinned module shape with at most 16 shuffles per
+function. Each output pointer receives one aligned store. The proof
+assumes distinct, valid destinations and trusts decoding and capture.
+It covers the extracted programs. Compilation, the ABI and machine code
+remain outside the theorem.
+
+Optional x86-64 Linux recapture uses Lean 4.35.0's Clang 23.1.0, a C11
+host `cc` (tested with GCC 11.5.0) and Python 3.10+ with no extra packages.
+
+```sh
+out=$(mktemp -d)
+python3 -S scripts/capture_pixels.py "$out/fresh"
+for name in top bottom swapped; do
+    cmp "examples/pixels/$name.json" "$out/fresh/$name.json" || exit 1
+done
+```
+
+The [capture script](scripts/capture_pixels.py) compiles the archived IR
+and links a [separate driver](examples/pixels/driver.c). Scalar indexing
+checks 259 tiles per build, or 149,184 output bytes. The injected swap
+changes 8,224 packed bytes and 8,224 independently decoded bytes.
+Two inputs have equal middle rows and hide every byte difference.
+[Offline tests](tests/pixels.py) also try all 7,936 single mask-entry
+substitutions of the top-down graph in the Python diagnostic and replay
+all three freshly issued certificates with `leanchecker` and Nanoda.
+
 ## An out-of-range lane
 
 **A 16-lane shuffle passes the first eight checks. What happens at lane 8?**
@@ -123,8 +201,9 @@ scripts/check.sh                    # proofs, negative controls and independent 
 [The test suite](scripts/check.sh) compiles the Lean blocks in the docs,
 runs a separate Lake client, audits transitive axioms and replays modules
 with `leanchecker`. A successful exporter exit can still leave an incomplete
-proof file. [The replay driver](scripts/replay.py) confirms **all 42 named
-theorems** in the exported records before passing the same file to
+proof file. [The replay driver](scripts/replay.py) confirms the **42 original
+theorem roots** and **11 pixel theorem roots** in two separate exports
+before passing those files to
 [Nanoda](https://github.com/ammkrn/nanoda_lib). [Regression tests](tests/replay_test.py)
 exercise missing exports, partial output and a zero-exit panic.
 
