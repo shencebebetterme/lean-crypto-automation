@@ -21,8 +21,8 @@ second compiles only if Lean reports the expected failing row. A typo, a
 timeout or a proof that unexpectedly succeeds will fail the test.
 
 This Lean 4 library grew out of the
-[RustCrypto ML-DSA codecs](https://github.com/shencebebetterme/rustcrypto-ml-dsa-codec-lean)
-and [ML-KEM transforms](https://github.com/shencebebetterme/rustcrypto-ml-kem-ntt-lean).
+[RustCrypto ML-DSA codecs](https://github.com/shencebebetterme/lean-ml-dsa-codec)
+and [ML-KEM transforms](https://github.com/shencebebetterme/lean-ml-kem-ntt).
 Use it to prove fixed-width arithmetic, check register programs and test
 whether a changed implementation still satisfies its specification.
 **Lean 4.35.0 is the only library dependency.**
