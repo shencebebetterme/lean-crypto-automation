@@ -1,7 +1,7 @@
-# Lean Crypto Automation
+# Lean Crypto Tactics
 
-[![Verification](https://github.com/shencebebetterme/lean-crypto-automation/actions/workflows/ci.yml/badge.svg)](https://github.com/shencebebetterme/lean-crypto-automation/actions/workflows/ci.yml)
-[中文导读](docs/zh.md) · [Four worked examples](examples/CaseStudies) · [Design](docs/design.md) · [Replay benchmark](docs/benchmark.md)
+[![Verification](https://github.com/shencebebetterme/lean-crypto-tactics/actions/workflows/ci.yml/badge.svg)](https://github.com/shencebebetterme/lean-crypto-tactics/actions/workflows/ci.yml)
+[中文导读](docs/zh.md) · [Four worked examples](examples/CaseStudies) · [Design](docs/design.md) · [Replay benchmark](docs/benchmark.md) · [Lean Portfolio](https://github.com/shencebebetterme/lean-portfolio)
 
 **A 16-lane shuffle passes the first eight checks. What happens at lane 8?**
 
@@ -102,11 +102,11 @@ uses the same interface.
 
 ```toml
 [[require]]
-name = "lean-crypto-automation"
-path = "../lean-crypto-automation"
+name = "lean-crypto-tactics"
+path = "../lean-crypto-tactics"
 ```
 
-For a self-contained checkout, use `path = "vendor/lean-crypto-automation"`
+For a self-contained checkout, use `path = "vendor/lean-crypto-tactics"`
 and [export a committed snapshot](scripts/vendor.py). The exporter records
 the revision and SHA-256 manifest and refuses to overwrite local edits.
 

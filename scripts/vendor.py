@@ -7,7 +7,7 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = "lean-crypto-automation"
+NAME = "lean-crypto-tactics"
 ORIGIN = "https://github.com/shencebebetterme/" + NAME
 EXPORT = ("CryptoAutomation", "CryptoAutomation.lean", "lean-toolchain",
           "lakefile.toml", "lake-manifest.json", "scripts/replay.py")

@@ -3,7 +3,7 @@
  "packages":
  [{"type": "path",
    "scope": "",
-   "name": "«lean-crypto-automation»",
+   "name": "«lean-crypto-tactics»",
    "manifestFile": "lake-manifest.json",
    "inherited": false,
    "dir": "..",

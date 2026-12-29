@@ -6,7 +6,7 @@ trap 'rm -rf "$scratch"' EXIT
 cp examples/{lean-toolchain,lakefile.toml} "$scratch/"
 python3 scripts/vendor.py "$scratch"
 python3 scripts/vendor.py "$scratch" --check
-dest="$scratch/vendor/lean-crypto-automation"
+dest="$scratch/vendor/lean-crypto-tactics"
 (cd "$dest" && sha256sum --check --quiet SHA256SUMS)
 mv "$dest/scripts" "$scratch/scripts"
 ln -s "$scratch/scripts" "$dest/scripts"
