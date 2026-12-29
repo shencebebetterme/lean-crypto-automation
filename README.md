@@ -1,31 +1,16 @@
 # Lean Crypto Tactics
 
 [![Verification](https://github.com/shencebebetterme/lean-crypto-tactics/actions/workflows/ci.yml/badge.svg)](https://github.com/shencebebetterme/lean-crypto-tactics/actions/workflows/ci.yml)
-[中文导读](docs/zh.md) · [Four worked examples](examples/CaseStudies) · [Design](docs/design.md) · [Replay benchmark](docs/benchmark.md) · [Lean Portfolio](https://github.com/shencebebetterme/lean-portfolio)
+[中文导读](docs/zh.md) · [Four worked examples](examples/CaseStudies) · [Design](docs/design.md) · [Replay benchmark](docs/benchmark.md) · [LeanFactory](https://github.com/shencebebetterme/LeanFactory)
 
-**A 16-lane shuffle passes the first eight checks. What happens at lane 8?**
-
-```lean
-import CryptoAutomation
-
--- Exchange the two 8-lane halves of a register.
-example : ∀ i, i < 16 → (i ^^^ 8) < 16 := by crypto_table
-
--- Replacing XOR with addition sends lane 8 to index 16.
-#crypto_reject table 8 in
-example : ∀ i, i < 16 → i + 8 < 16 := by crypto_table
-```
-
-Both examples belong in CI. The first produces a kernel-checked proof. The
-second compiles only if Lean reports the expected failing row. A typo, a
-timeout or a proof that unexpectedly succeeds will fail the test.
-
-This Lean 4 library grew out of the
+Use this Lean 4 library to prove fixed-width arithmetic, check register programs and test
+whether a changed implementation still satisfies its specification.
+This library grew out of the
 [RustCrypto ML-DSA codecs](https://github.com/shencebebetterme/lean-ml-dsa-codec)
 and [ML-KEM transforms](https://github.com/shencebebetterme/lean-ml-kem-ntt).
-Use it to prove fixed-width arithmetic, check register programs and test
-whether a changed implementation still satisfies its specification.
 **Lean 4.35.0 is the only library dependency.**
+
+[Replay a proof](https://github.com/shencebebetterme/LeanFactory/blob/main/PROJECTS.md#lean-crypto-tactics)
 
 ## Check an actual Clang shuffle
 
@@ -54,6 +39,25 @@ C compiler. It regenerates both IR files, compiles them and compares all
 8,192 output bytes to a rotation reference. The proof concerns the decoded
 mask. The restricted text reader trusts the IR scaffold and accepts only
 the example function shape. It does not verify compilation or machine code.
+
+## An out-of-range lane
+
+**A 16-lane shuffle passes the first eight checks. What happens at lane 8?**
+
+```lean
+import CryptoAutomation
+
+-- Exchange the two 8-lane halves of a register.
+example : ∀ i, i < 16 → (i ^^^ 8) < 16 := by crypto_table
+
+-- Replacing XOR with addition sends lane 8 to index 16.
+#crypto_reject table 8 in
+example : ∀ i, i < 16 → i + 8 < 16 := by crypto_table
+```
+
+Both examples belong in CI. The first produces a kernel-checked proof. The
+second compiles only if Lean reports the expected failing row. A typo, a
+timeout or a proof that unexpectedly succeeds will fail the test.
 
 ## From one word to a whole register file
 
