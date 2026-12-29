@@ -4,6 +4,23 @@
 
 寄存器有 16 个通道，下标从 0 开始。交换前后两半可以用 `i ^^^ 8`。误写成 `i + 8` 后，前 8 个下标的结果仍然正确，下标 8 却会指向 16。[首页示例](../README.md)同时验证原命题和改动后的失败位置。CI 会实际编译这段 Lean 代码。
 
+## 用真实 Clang 输出验证通道选择
+
+[C 样例](../examples/shuffle/halves.c)编译出一条 LLVM `shufflevector`。正确版本交换前后八个字节，另一版本重复读取通道 1，在输出下标 8 首次偏离规格。[定理](../CryptoAutomation/Shuffle.lean)证明 XOR 表检查与任意输入的前后半区交换等价。
+
+```sh
+lake build
+out=$(mktemp -d)
+python3 scripts/shuffle.py examples/shuffle/halves.ll --write "$out/Halves.lean"
+python3 scripts/shuffle.py examples/shuffle/halves.ll --verify "$out/Halves.lean"
+python3 scripts/shuffle.py examples/shuffle/duplicate.ll  # exit 1
+python3 tests/shuffle.py --compiler
+```
+
+前三次检查使用归档 IR。退出 0 表示通过，1 表示内核已复核通道反例，2 表示不支持、文件错误、证书不匹配或工具失败。验证器重新生成包含输入 SHA-256 的证书，逐字节比较，只把新生成的源码交给 Lean。即使只改空白也要重新生成。
+
+最后一条可选测试使用 x86-64 Linux 上 Lean 4.35.0 自带的 Clang 和宿主 C 编译器，重建两份 IR、执行编译产物，逐一对照 8,192 个输出字节。证明范围是解码后的掩码，信任受限文本提取与模块其余元数据，仅支持示例中的函数形式。编译器与机器码未作形式验证。
+
 ## 从局部算术到寄存器程序
 
 这个库从两个 Lean 验证项目中抽出共用证明。可以直接在仓库根目录运行

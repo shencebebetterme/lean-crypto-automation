@@ -9,6 +9,7 @@ tests/forbidden.sh
 tests/vendor.sh
 python3 tests/docs.py
 python3 tests/replay_test.py
+python3 tests/shuffle.py
 lake env leanchecker CryptoAutomation
 (
     cd examples

@@ -27,6 +27,34 @@ Use it to prove fixed-width arithmetic, check register programs and test
 whether a changed implementation still satisfies its specification.
 **Lean 4.35.0 is the only library dependency.**
 
+## Check an actual Clang shuffle
+
+The [C example](examples/shuffle/halves.c) compiles to one LLVM `shufflevector`.
+Its mask should exchange two eight-byte halves. A second build reads lane 1
+twice, so the first disagreement is at output 8. The [proof](CryptoAutomation/Shuffle.lean)
+relates the XOR check to contiguous half selection for arbitrary input values.
+
+```sh
+lake build
+out=$(mktemp -d)
+python3 scripts/shuffle.py examples/shuffle/halves.ll --write "$out/Halves.lean"
+python3 scripts/shuffle.py examples/shuffle/halves.ll --verify "$out/Halves.lean"
+python3 scripts/shuffle.py examples/shuffle/duplicate.ll  # exit 1
+python3 tests/shuffle.py --compiler
+```
+
+The first three checks run offline on the included IR. Exit 0 means the exact
+mask passed, 1 reports a kernel-checked lane witness, and 2 covers unsupported
+IR, I/O, stale proof or tool failure. Verification checks the input SHA-256
+and the whole proof by regenerating the file, then sends only regenerated
+source to Lean. Even a whitespace change requires a fresh certificate.
+
+The optional last test uses the Lean 4.35.0 Clang on x86-64 Linux and a host
+C compiler. It regenerates both IR files, compiles them and compares all
+8,192 output bytes to a rotation reference. The proof concerns the decoded
+mask. The restricted text reader trusts the IR scaffold and accepts only
+the example function shape. It does not verify compilation or machine code.
+
 ## From one word to a whole register file
 
 ```lean

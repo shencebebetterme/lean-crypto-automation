@@ -7,3 +7,4 @@ import CryptoAutomation.Negative
 import CryptoAutomation.Symbolic
 import CryptoAutomation.Replay
 import CryptoAutomation.Access
+import CryptoAutomation.Shuffle
