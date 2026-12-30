@@ -1,48 +1,55 @@
 # Lean Crypto Tactics · 密码学实现证明策略
 
-[LeanFactory](https://github.com/shencebebetterme/LeanFactory/blob/main/README.zh-CN.md)
+用 Lean 4 证明策略核验定宽算术、寄存器操作和 SIMD 通道布局是否符合规范。
 
-这套 Lean 4 证明策略用于核对定宽算术、有限查表和寄存器程序的实现。它可以生成内核可复验的证明，也能把指定位置的失败写成回归测试。
+[English](../README.md) · [按任务选工具](#从局部算术到寄存器程序) · [设计说明](design.md) · [LeanFactory](https://github.com/shencebebetterme/LeanFactory/blob/main/README.zh-CN.md)
 
-[复验命令与证明](https://github.com/shencebebetterme/LeanFactory/blob/main/PROJECTS.md#lean-crypto-tactics)
+> **一块 RGBA 图像往返后，64 个字节全部还原。打包时却有 32 个字节放错了行。**
 
-## 用真实 Clang 输出验证通道选择
-
-[C 样例](../examples/shuffle/halves.c)编译出一条 LLVM `shufflevector`。正确版本交换前后八个字节，另一版本重复读取通道 1，在输出下标 8 首次偏离规格。[定理](../CryptoAutomation/Shuffle.lean)证明 XOR 表检查与任意输入的前后半区交换等价。
-
-```sh
-lake build
-out=$(mktemp -d)
-python3 scripts/shuffle.py examples/shuffle/halves.ll --write "$out/Halves.lean"
-python3 scripts/shuffle.py examples/shuffle/halves.ll --verify "$out/Halves.lean"
-python3 scripts/shuffle.py examples/shuffle/duplicate.ll  # exit 1
-python3 tests/shuffle.py --compiler
-```
-
-前三次检查使用归档 IR。退出 0 表示通过，1 表示内核已复核通道反例，2 表示不支持、文件错误、证书不匹配或工具失败。验证器重新生成包含输入 SHA-256 的证书，逐字节比较，只把新生成的源码交给 Lean。即使只改空白也要重新生成。
-
-最后一条可选测试使用 x86-64 Linux 上 Lean 4.35.0 自带的 Clang 和宿主 C 编译器，重建两份 IR、执行编译产物，逐一对照 8,192 个输出字节。证明范围是解码后的掩码，信任受限文本提取与模块其余元数据，仅支持示例中的函数形式。编译器与机器码未作形式验证。
+[故障版本](../examples/pixels/pixels.c)在打包和解包时各交换了一次 4×4 图块的中间两行，恰好互相抵消。
+评审 SIMD 改写时，可以用 Lean 寄存器解释器分别核对两个方向，确认打包后的行序符合其他程序的读取约定。
 
 ## 往返还原也会漏掉行序错误
 
-[RGBA 样例](../examples/pixels/pixels.c)把四个 4×4 单通道平面打包成四行交错像素。
-每个方向都有八条双输入 LLVM 重排指令和四次写回。若打包和解包**同时交换中间两行**，
-原图能完整还原，其他遵循约定的读取器却会读错像素。
-
-| Clang 实测 | 打包错字节数 | 独立参考行解包错字节数 | 往返错字节数 |
-| --- | ---: | ---: | ---: |
-| [自顶向下](../examples/pixels/top.json) | 0 | 0 | 0 |
-| [自底向上](../examples/pixels/bottom.json) | 0 | 0 | 0 |
-| [约定自顶向下，却交换中间两行](../examples/pixels/swapped.json) | 32 | 32 | 0 |
-
-下标从 0 开始。故障版本在寄存器 1 的通道 0 读出像素 (2, 0) 的红色分量，应读像素 (1, 0)。
-[Lean 解释器](../CryptoAutomation/Pixels.lean)按行、列和颜色分量追踪来源，
-`run_map` 定理将坐标检查推广到任意像素值，包括重复值。`Correct.routes` 给出两个方向
-每个位置的读取关系，`Correct.inverse` 证明任意四个 16 元素寄存器在两种往返顺序下均可还原。
-三份记录（包括故障记录）均由 `PixelReplay.measured` 证明 CPU 实测输出与解释执行结果一致。
+装好 Lean 4.35.0、Lake 和 Python 3.10 或更新版本后，在仓库根目录运行
+[离线检查器](../scripts/pixels.py)。复验仓内的 Clang 记录无需 C 编译器或第三方 Python 包。
 
 ```sh
-lake build
+lake build CryptoAutomation.Pixels
+python3 -S scripts/pixels.py examples/pixels/top.json
+
+# 反例，预期退出码 1
+python3 -S scripts/pixels.py examples/pixels/swapped.json
+```
+
+打包把四个颜色平面交错排列成四行像素。独立解包测试使用单独生成的参考行，
+往返测试则直接解包这次打包的输出。下表列出三次比较各自的错字节数。
+
+| Clang 记录 | 打包 `packed_errors` | 独立解包 `decoded_errors` | 往返 `restored_errors` | 退出码 |
+| --- | ---: | ---: | ---: | ---: |
+| [自顶向下](../examples/pixels/top.json) | 0 | 0 | 0 | 0 |
+| [约定自顶向下，却交换中间两行](../examples/pixels/swapped.json) | 32 | 32 | 0 | 1 |
+| [自底向上](../examples/pixels/bottom.json) | 0 | 0 | 0 | 0 |
+
+首个 `pack_origin_mismatch` 出现在**寄存器 1 的通道 0**。
+按从零起算的 `[行, 列, 颜色分量]`，应读 `[1, 0, 0]`，实读 `[2, 0, 0]`，
+取到了下一行的红色分量。应同时检查打包和解包函数如何选择行。
+
+### 坐标检查能证明什么
+
+每个函数都有八条双输入 LLVM 重排指令和四次写回。[Lean 解释器](../CryptoAutomation/Pixels.lean)
+跟踪全部 64 个位置的来源。`run_map` 定理把坐标检查推广到任意像素值，包括重复值。
+布局通过时，`Correct.routes` 给出两个方向每个位置的读取关系，`Correct.inverse` 证明
+任意四个 16 元素寄存器在两种往返顺序下均可还原。
+
+三份证书中的 `PixelReplay.measured` 都证明 CPU 实测输出与提取出的程序一致。
+对于交换中间两行的记录，`PixelReplay.violates` 证明布局违反约定，而 `PixelReplay.stillRestores`
+证明**任意图块**经过这组打包与解包都能还原。
+
+### 保存并复验证书
+
+```sh
+lake build CryptoAutomation.Pixels
 out=$(mktemp -d)
 for name in top bottom swapped; do
     expected=0
@@ -55,18 +62,18 @@ for name in top bottom swapped; do
 done
 ```
 
-[离线检查器](../scripts/pixels.py)输出 JSON。退出 0 表示布局通过，1 表示内核已证明存在偏差，
-同时核验错误计数和该项比较中首次出错的位置。对交换行的记录，`PixelReplay.stillRestores`
-还证明**任何图像**经过这组打包与解包都能还原。退出 2 表示格式不支持、证书不匹配、文件或工具错误。
-签发只创建新文件。复验时重新生成含输入 SHA-256 的源码，逐字节比较后只将重新生成的源码交给
-`lean --trust=0`。
+检查器输出 JSON。退出码 0 表示布局通过，1 表示内核已证明偏差、错误计数和该项比较中首次出错的位置。
+退出码 2 表示格式不支持、证书不匹配、文件或工具错误。`--write` 只创建新文件。
+`--verify` 重新生成含输入 SHA-256 的源码，逐字节比对后只把重建的源码交给 `lean --trust=0`。
 
 每份 `rgba-tile-v1` JSON 包含行序约定 `bottom_up`、LLVM 文本行 `llvm` 和四块数据。
 每块有四个小写十六进制字符串，各表示 16 字节。`input` 是四个平面，`packed` 是打包输出，
 `decoded` 是单独按标量索引生成参考行后解包的输出，`restored` 是直接解包 `packed` 的输出。
-这条有界 L5 路径限 64 KiB 以内的指定模块格式，每个函数至多 16 条重排指令，每个输出指针
+检查器只接受 64 KiB 以内的指定模块格式，每个函数至多 16 条重排指令，每个输出指针
 恰好对齐写入一次。假设目的地址合法且互不重叠，信任格式解码和运行时采集。
 证明范围是提取后的程序，未验证编译器、调用约定和机器码。
+
+### 重新采集 CPU 输出
 
 可在 x86-64 Linux 上用 Lean 4.35.0 自带的 Clang 23.1.0、支持 C11 的宿主 `cc`
 （实测 GCC 11.5.0）和 Python 3.10 以上的标准库重新采集。
@@ -85,13 +92,34 @@ done
 [离线测试](../tests/pixels.py)还逐一检查了正序程序所有 7,936 种单个掩码项改写的 Python 诊断，
 并用 `leanchecker` 和 Nanoda 重放三份新生成的证书。
 
+## 用真实 Clang 输出验证通道选择
+
+[C 样例](../examples/shuffle/halves.c)编译出一条 LLVM `shufflevector`。正确版本交换前后八个字节，另一版本重复读取通道 1，在输出下标 8 首次偏离规格。[定理](../CryptoAutomation/Shuffle.lean)证明 XOR 表检查与任意输入的前后半区交换等价。
+
+```sh
+lake build
+out=$(mktemp -d)
+python3 scripts/shuffle.py examples/shuffle/halves.ll --write "$out/Halves.lean"
+python3 scripts/shuffle.py examples/shuffle/halves.ll --verify "$out/Halves.lean"
+python3 scripts/shuffle.py examples/shuffle/duplicate.ll  # exit 1
+python3 tests/shuffle.py --compiler
+```
+
+前三次检查使用归档 IR。退出 0 表示通过，1 表示内核已复核通道反例，2 表示不支持、文件错误、证书不匹配或工具失败。验证器重新生成包含输入 SHA-256 的证书，逐字节比较，只把新生成的源码交给 Lean。即使只改空白也要重新生成。
+
+最后一条可选测试使用 x86-64 Linux 上 Lean 4.35.0 自带的 Clang 和宿主 C 编译器，重建两份 IR、执行编译产物，逐一对照 8,192 个输出字节。证明范围是解码后的掩码，信任受限文本提取与模块其余元数据，仅支持示例中的函数形式。编译器与机器码未作形式验证。
+
 ## 通道索引越界
 
 寄存器有 16 个通道，下标从 0 开始。交换前后两半可以用 `i ^^^ 8`。误写成 `i + 8` 后，前 8 个下标的结果仍然正确，下标 8 却会指向 16。[首页示例](../README.md)同时验证原命题和改动后的失败位置。CI 会实际编译这段 Lean 代码。
 
 ## 从局部算术到寄存器程序
 
-这个库从两个 Lean 验证项目中抽出共用证明。可以直接在仓库根目录运行
+这套 Lean 4 证明策略用于核对定宽算术、有限查表和寄存器程序的实现，库本身只依赖 Lean 4.35.0。
+[四个示例](../examples/CaseStudies)可供参考。共用工具来自
+[ML-DSA 编解码](https://github.com/shencebebetterme/lean-ml-dsa-codec)和
+[ML-KEM 变换](https://github.com/shencebebetterme/lean-ml-kem-ntt)的实现验证。
+可以直接在仓库根目录运行
 `scripts/check.sh`，其中的 [examples](../examples) 是一个独立 Lake
 项目，使用本地路径依赖，适合当接入模板。
 
@@ -140,5 +168,7 @@ done
 [缓存证明](../CryptoAutomation/Replay.lean)覆盖任意缓存宽度，也包括宽度 0。一个重复相邻加法的合成样例在深度 12 时有 65,520 个完全展开的加法节点，逐层存储只需计算 192 个通道结果。深度 1 时直接执行更快。[原始数据和复现条件](benchmark.md)只衡量 Lean 解释器的运行时间。
 
 ## 如何确认独立复核没有漏掉目标
+
+[复验命令与证明](https://github.com/shencebebetterme/LeanFactory/blob/main/PROJECTS.md#lean-crypto-tactics) · [重放性能记录](benchmark.md)
 
 锁定版本的导出器遇到缺失定理时，可能输出一份有效但不完整的文件并返回成功。[复核脚本](../scripts/replay.py)检查导出进程状态、诊断信息和导出内容中的定理记录，分别确认原有的 42 个和像素程序的 11 个指定定理存在后，才把两份导出文件交给 Nanoda。[回归测试](../tests/replay_test.py)覆盖缺失目标、同名定义、部分导出和返回码为零的异常。
